@@ -1,0 +1,40 @@
+{
+  "id": "volkszaehler-ws",
+  "version": "1.0.0",
+  "kind": "service",
+  "description": "Volkszähler WebSocket local read-only electricity meter",
+  "image_id": "__IMAGE_ID__",
+  "image_platform": "linux/amd64",
+  "entrypoint": "/app",
+  "args": [],
+  "env": [
+    "CONNECTOR_SERVICE_IDENTIFIER=volkszaehler-ws",
+    "CONNECTOR_INSTANCE_ID=volkszaehler-ws-1",
+    "THINGSPANEL_BACKEND_URL=http://backend:9999",
+    "TP_MQTT_BROKER=tcp://mosquitto:1883",
+    "VZ_ALLOWED_CIDRS=172.31.219.240/32",
+    "SERVICE_SYNC_INTERVAL=5s"
+  ],
+  "health": {
+    "port": 9001,
+    "path": "/health"
+  },
+  "platform": {
+    "binding": "none",
+    "service_identifier": "volkszaehler-ws",
+    "http_port": 9001,
+    "service_plugin": {
+      "name": "volkszaehler-ws",
+      "service_type": 2,
+      "description": "Volkszähler WebSocket local read-only electricity meter",
+      "config": {
+        "sub_topic_prefix": "plugin/volkszaehler-ws/",
+        "http_address": "{alias}:{http_port}"
+      }
+    },
+    "network_alias": "volkszaehler-ws"
+  },
+  "identity": {
+    "token_env": "TP_PLUGIN_RUNTIME_TOKEN"
+  }
+}
