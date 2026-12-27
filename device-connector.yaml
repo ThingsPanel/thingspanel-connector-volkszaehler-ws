@@ -1,0 +1,25 @@
+apiVersion: device-connector/v1alpha1
+kind: DeviceConnectorManifest
+metadata:
+  name: volkszaehler-ws
+  displayName: "Volkszähler WebSocket 电表（只读）"
+  connectorKey: volkszaehler-ws
+  version: "1.0.0"
+spec:
+  image: registry.example.com/thingspanel/thingspanel-connector-volkszaehler-ws:1.0.0
+  httpPort: 9001
+  healthCheckPath: /health
+  mqttTopicPrefix: "plugin/volkszaehler-ws/"
+  deviceTypeSupport: direct
+  httpCallbacksEnabled: true
+  additionalInfo:
+    integration_kind: service_access
+  envVars:
+    LOG_LEVEL: "info"
+    SERVICE_SYNC_INTERVAL: "60s"
+    VZ_ALLOWED_CIDRS: "192.0.2.10/32"
+  resources:
+    cpuRequest: "100m"
+    memoryRequest: "64Mi"
+    cpuLimit: "500m"
+    memoryLimit: "256Mi"

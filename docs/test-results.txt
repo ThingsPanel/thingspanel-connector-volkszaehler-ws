@@ -1,0 +1,12 @@
+=== RUN   TestProtocolCases
+--- PASS: TestProtocolCases (0.00s)
+=== RUN   TestActualWebsocket
+--- PASS: TestActualWebsocket (0.00s)
+=== RUN   TestSDKDiscovery
+--- PASS: TestSDKDiscovery (0.00s)
+=== RUN   TestMockLifecycle
+--- PASS: TestMockLifecycle (3.01s)
+=== RUN   TestLocalMQTTWire
+--- PASS: TestLocalMQTTWire (0.04s)
+PASS
+ok  	github.com/ThingsPanel/thingspanel-connector-volkszaehler-ws	3.414s
