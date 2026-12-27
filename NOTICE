@@ -1,0 +1,9 @@
+ThingsPanel volkszaehler-ws connector
+Copyright 2026 ThingsPanel contributors.
+
+First-party free base implementation licensed Apache-2.0; scope in
+LICENSE_SCOPE.md. Shared ThingsPanel service lifecycle and CI scaffolding
+reused/adapted from the internal Connector Kit and ThingsPanel connectors.
+All third-party reference/dependency notices in licenses/ retain their
+original terms. SDK license and scope reproduced separately; toolchain
+license/patent notices are carried under licenses/ in the image.
