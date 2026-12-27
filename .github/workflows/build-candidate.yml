@@ -1,11 +1,11 @@
-name: Build verified P065 candidate image
+name: Build Apache-scoped P065 candidate image
 on:
   workflow_dispatch:
 permissions:
   contents: read
   packages: write
 concurrency:
-  group: volkszaehler-ws-candidate-9f89d76
+  group: volkszaehler-ws-candidate-4721821
   cancel-in-progress: false
 jobs:
   candidate:
@@ -14,9 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          # Exact source proven by P065 v1.4.10 CI 52159331193. Workflows only
-          # differ on the latest main; build the accepted source itself.
-          ref: 9f89d7618be9e3944101dcbe56dc2aa055f2bd67
+          # Exact Apache-scoped candidate source. Independent platform CI 52190255115
+          # must pass before release; this build itself is not acceptance.
+          ref: 472182136c97404711b275f62820ae26dfb141b3
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
@@ -36,7 +36,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thingspanel/thingspanel-connector-volkszaehler-ws:candidate-9f89d76
+          tags: ghcr.io/thingspanel/thingspanel-connector-volkszaehler-ws:candidate-4721821
           provenance: false
           sbom: false
       - name: Verify actual registry manifest and capture digest
