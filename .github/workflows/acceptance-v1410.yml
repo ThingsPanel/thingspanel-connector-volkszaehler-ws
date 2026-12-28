@@ -1,4 +1,4 @@
-name: P065 isolated ThingsPanel v1.4.10 acceptance
+name: P065 exact public candidate digest acceptance
 on:
   workflow_dispatch:
 permissions:
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Actual isolated platform acceptance (no publication)
+      - name: Exact public candidate platform acceptance (no publication)
         run: |
           export TP819_LAB_DIR="$RUNNER_TEMP/$TP819_PROJECT/stack"
           export TP819_EVIDENCE="$RUNNER_TEMP/$TP819_PROJECT/evidence"
@@ -32,7 +32,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: P065-v1410-${{ github.run_id }}-${{ github.run_attempt }}
+          name: P065-public-digest-v1410-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/${{ env.TP819_PROJECT }}/evidence/acceptance.txt
           if-no-files-found: warn
           retention-days: 14
