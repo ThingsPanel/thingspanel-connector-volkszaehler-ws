@@ -1,8 +1,8 @@
 {
   "id": "volkszaehler-ws",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "service",
-  "description": "Volkszähler WebSocket read-only electricity channel",
+  "description": "Volksz\u00e4hler WebSocket read-only electricity channel",
   "image_id": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
   "image_platform": "linux/arm64",
   "entrypoint": "/app",
@@ -11,8 +11,7 @@
     "CONNECTOR_SERVICE_IDENTIFIER=volkszaehler-ws",
     "CONNECTOR_INSTANCE_ID=volkszaehler-ws-1",
     "THINGSPANEL_BACKEND_URL=http://backend:9999",
-    "TP_MQTT_BROKER=tcp://mosquitto:1883",
-    "VZ_ALLOWED_CIDRS=192.0.2.10/32"
+    "TP_MQTT_BROKER=tcp://mosquitto:1883"
   ],
   "health": {
     "port": 9001,
@@ -25,7 +24,7 @@
     "service_plugin": {
       "name": "volkszaehler-ws",
       "service_type": 2,
-      "description": "Volkszähler WebSocket read-only electricity channel",
+      "description": "Volksz\u00e4hler WebSocket read-only electricity channel",
       "config": {
         "sub_topic_prefix": "plugin/volkszaehler-ws/",
         "http_address": "{alias}:{http_port}"
@@ -35,5 +34,13 @@
   },
   "identity": {
     "token_env": "TP_PLUGIN_RUNTIME_TOKEN"
+  },
+  "env_user": {
+    "VZ_ALLOWED_CIDRS": {
+      "required": true,
+      "secret": false,
+      "description": "Operator-approved exact device/API destination CIDRs, comma separated; /0 forbidden. No shared management or cloud metadata networks. Required explicit value.",
+      "pattern": "[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])(?: *, *[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))*"
+    }
   }
 }
