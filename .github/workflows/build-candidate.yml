@@ -1,22 +1,19 @@
-name: Build verified P065 candidate image
+name: P065 1.0.1 compatibility candidate (no marketplace)
 on:
   workflow_dispatch:
 permissions:
   contents: read
   packages: write
 concurrency:
-  group: volkszaehler-ws-candidate-9f89d76
+  group: volkszaehler-ws-stock-uid-v101-${{ github.ref }}
   cancel-in-progress: false
 jobs:
-  candidate:
+  image:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          # Exact source proven by P065 v1.4.10 CI 52159331193. Workflows only
-          # differ on the latest main; build the accepted source itself.
-          ref: 9f89d7618be9e3944101dcbe56dc2aa055f2bd67
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
@@ -29,27 +26,48 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build immutable candidate (not a marketplace submission)
+      - name: Push TEST-ONLY multiarc candidate (leave approved 1.0.0 untouched)
         id: publish
         uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
         with:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thingspanel/thingspanel-connector-volkszaehler-ws:candidate-9f89d76
+          tags: ghcr.io/thingspanel/thingspanel-connector-volkszaehler-ws:candidate-1.0.1-${{ github.sha }}
           provenance: false
           sbom: false
-      - name: Verify actual registry manifest and capture digest
+      - name: Verify actual public image via exact stock archive metadata code
         env:
           DIGEST: ${{ steps.publish.outputs.digest }}
         run: |
-          set -eu
-          case "$DIGEST" in sha256:*) ;; *) exit 1;; esac
-          REF="ghcr.io/thingspanel/thingspanel-connector-volkszaehler-ws@$DIGEST"
-          docker buildx imagetools inspect "$REF" --raw > /tmp/candidate-manifest.json
-          python3 - <<'PY'
-          import json
-          m=json.load(open('/tmp/candidate-manifest.json'))
-          assert sorted((x['platform']['os'], x['platform']['architecture']) for x in m['manifests']) == [('linux','amd64'),('linux','arm64')]
+          set -euo pipefail
+          ref="ghcr.io/thingspanel/thingspanel-connector-volkszaehler-ws@$DIGEST"
+          installer="$RUNNER_TEMP/stock-installer"
+          git init -q "$installer"
+          git -C "$installer" remote add origin https://github.com/ThingsPanel/thingspanel-installer.git
+          git -C "$installer" fetch --depth=1 origin refs/tags/v1.4.10
+          actual=$(git -C "$installer" rev-parse 'FETCH_HEAD^{commit}')
+          test "$actual" = a2c8b50b8caea78b704056494ee2a0445151c03b
+          git -C "$installer" checkout -q --detach "$actual"
+          python3 ci/v1410/verify_stock_archive.py "$ref" "$RUNNER_TEMP/stock-archives" "$installer"
+          python3 - "$RUNNER_TEMP/stock-archives/stock-archive-evidence.json" <<'PY'
+          import json,sys,subprocess
+          d=json.load(open(sys.argv[1]))
+          for arch,m in d['platforms'].items():
+              # Load exact registry-blob archive into this disposable runner only,
+              # cross-arch images are not executed. Verify Docker config ID.
+              subprocess.run(['docker','load','-i',sys.argv[1].rsplit('/',1)[0]+f'/volkszaehler-ws-image-linux-{arch}.tar'],check=True)
+              cfg=json.loads(subprocess.check_output(['docker','image','inspect',m['repo_tag']]))[0]
+              assert cfg['Id']==m['image_id'] and cfg['Architecture']==arch and cfg['Config']['User']=='65534:65534'
+              print('PASS actual Docker archive load linux/'+arch+' exact config '+m['image_id'])
           PY
-          printf 'Image: %s\nSource revision: %s\n' "$REF" "$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 ci/v1410/verify_image_licenses.py "$RUNNER_TEMP/stock-archives" P065
+          printf 'Image: %s\nSource revision: %s\n' "$ref" "$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Sanitized exact public stock packaging evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: P065-stock-archive-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/stock-archives/stock-archive-evidence.json
+            ${{ runner.temp }}/stock-archives/license-proof.json
+          retention-days: 30
