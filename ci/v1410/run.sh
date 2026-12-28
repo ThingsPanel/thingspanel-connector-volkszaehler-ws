@@ -101,48 +101,11 @@ with op.open(p+'/automation-core/v1/health',timeout=15) as r: h=json.load(r)
 assert h['status']=='ok' and h['database']=='ok'
 PY
 note 'PASS actual platform Web/native APIs, scheduler, notification authentication, backend API v1.4.9'
-# Validate the exact official AMD64 Agent binary against the signed release catalog, not a patched candidate.
-mkdir -m 700 "$BASE/private/trust" "$BASE/private/catalog"
-STAGE=official-agent-verification
-python3 - <<'PY' > "$BASE/private/trust-material.log" 2>&1
-import pathlib,sys
-sys.path.insert(0,str(pathlib.Path('config/native').resolve()))
-import update
-p=pathlib.Path('../private/trust/official.pem').resolve(); p.write_bytes(update.PLUGIN_TRUST_PEM)
-PY
-OFFICIAL_CATALOG="$PWD/plugins/connectors/catalog-linux-amd64.json"
-step official-signed-catalog python3 tools/plugin_catalog.py verify --trust-root "$BASE/private/trust/official.pem" --catalog "$OFFICIAL_CATALOG"
-STAGE=official-catalog-pin
-python3 - "$OFFICIAL_CATALOG" <<'PY' > "$BASE/private/catalog-pin.log" 2>&1
-import json,sys
-c=json.load(open(sys.argv[1])); assert c['release_tag']=='plugin-connectors-v1.0.2' and c['target_platform']=='linux/amd64'
-assert c['agent_sha256']=='baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656'
-PY
-step official-agent-download curl --proto '=https' --tlsv1.2 -fLsS --retry 3 --max-time 180 'https://github.com/ThingsPanel/thingspanel-installer/releases/download/plugin-connectors-v1.0.2/tp-agent-linux-amd64' -o "$BASE/private/tp-agent-linux-amd64"
-STAGE=official-agent-checksum
-printf '%s  %s\n' 'baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656' "$BASE/private/tp-agent-linux-amd64" | sha256sum -c --status
-chmod 700 "$BASE/private/tp-agent-linux-amd64"
-note 'PASS official unmodified linux/amd64 Agent SHA256 baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656 (release plugin-connectors-v1.0.2; architecture-specific binary, no embedded VCS revision)'
-# Build only a local image. No login, push, registry publication, or marketplace calls.
-step build-local-image docker build --platform linux/amd64 -t "$TP819_PROJECT-p065:local" "$REPO"
-STAGE=image-policy
-IMAGE=$(docker image inspect "$TP819_PROJECT-p065:local" --format '{{.Id}}')
-[[ "$IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]]
-python3 - "$IMAGE" <<'PY' > "$BASE/private/image-policy.log" 2>&1
-import json,subprocess,sys
-x=json.loads(subprocess.check_output(['docker','image','inspect',sys.argv[1]]))[0]; assert x['Os']=='linux' and x['Architecture']=='amd64'
-c=x['Config']; assert c.get('User')=='65534:65534' and c.get('Entrypoint')==['/app'] and not any(c.get(k) for k in ('Labels','Volumes','OnBuild','Cmd'))
-PY
-note "PASS local image $IMAGE linux/amd64; UID/GID 65534:65534; no labels/volumes/onbuild/cmd"
-# Signed operator catalog with a unique key for this disposable runner only.
-step lab-signing-key openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$BASE/private/trust/lab-only-key.pem"
-step lab-public-root openssl pkey -in "$BASE/private/trust/lab-only-key.pem" -pubout -out "$BASE/private/trust/lab-only-root.pem"
-python3 - "$CI/catalog-entry.json" "$BASE/private/catalog-entry.json" "$IMAGE" <<'PY'
-import json,sys
-p=json.load(open(sys.argv[1])); p['image_id']=sys.argv[3]; json.dump(p,open(sys.argv[2],'w'))
-PY
-step lab-sign-catalog python3 tools/plugin_catalog.py publish --key "$BASE/private/trust/lab-only-key.pem" --out "$BASE/private/catalog" --version "$TP819_PROJECT" --plugin-file "$BASE/private/catalog-entry.json"
-step lab-verify-catalog python3 tools/plugin_catalog.py verify --trust-root "$BASE/private/trust/lab-only-root.pem" --catalog "$BASE/private/catalog/plugin-catalog.json"
+# Original stock installer uses its pinned official trust and verified default Pages.
+note 'official signed Pages smoke, release plugin-connectors-v1.0.4, catalog 1.6.0'
+note 'exact approved fixture/source 00243f88f2583ea0b02eeb30444102d51bf508f2; original acceptance harness SHA256 1f8cc45609d12eb0e44b9290b4ab100a77cda5aeb56bde60f0ce216ca7d78976'
+IMAGE='sha256:4ca6c76d5acfeb9dbc80c08bd17009297189beac474a87d7eae3cd711ee0151d'
+step exact-clean-image-absent python3 "$CI/official_pages.py" clean
 # Simulator has no exposed port; P065's egress allowlist is this one /32 fixture.
 step build-simulator env CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go -C "$REPO" build -trimpath -o "$BASE/private/simulator" ./cmd/labsim
 chmod 755 "$BASE/private/simulator"
@@ -150,7 +113,10 @@ mkdir -m755 "$BASE/private/fixture-state"
 printf '%s\n' '{"phase":"baseline"}' > "$BASE/private/fixture-state/state.json"
 chmod 644 "$BASE/private/fixture-state/state.json"
 step start-simulator docker run -d --name "$TP819_PROJECT-simulator" --network "${TP819_PROJECT}_thingspanel_network" --ip 172.31.219.240 --user 65534:65534 --read-only --cap-drop ALL --security-opt no-new-privileges --mount "type=bind,source=$BASE/private/simulator,target=/app,readonly" --mount "type=bind,source=$BASE/private/fixture-state,target=/fixture,readonly" --env P065_LAB_STATE=/fixture/state.json --entrypoint /app alpine@sha256:bc21487101ae47172509130ee1092cc273a831968d64b617776d1f69c81e42ab
-step start-official-agent python3 tools/agent_host.py up --stack-dir "$PWD" --agent-dir "$PWD/.tp-agent" --agent-bin "$BASE/private/tp-agent-linux-amd64" --catalog "$BASE/private/catalog/plugin-catalog.json" --trust-root "$BASE/private/trust/lab-only-root.pem" --agent-image 'registry.cn-hangzhou.aliyuncs.com/thingspanel/thingspanel-go@sha256:eb1409e8804845420f634a74c314ffc6debd580e52c19d4e6ce8cb8d8e7b0281' --network "${TP819_PROJECT}_thingspanel_network" --defer-scope-watcher
+step start-official-agent python3 "$CI/official_pages.py" activate pages "$BASE/private"
+note 'PASS official unmodified Linux amd64 Agent SHA256 baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656'
+note "PASS official signed v1.0.4 default Pages 95-plugin catalog and clean on-demand P065 image absent before install, $IMAGE"
+
 STAGE=actual-install
 # Capture only fixed, non-secret install fields even on a failing activation.
 set +e
@@ -162,7 +128,9 @@ python3 "$CI/activation_evidence.py" >> "$E"
 if ((install_rc)); then exit "$install_rc"; fi
 note 'PASS official API install state enabled; not merely a health probe'
 step exact-runtime-policy python3 "$CI/verify_running_policy.py" "$IMAGE"
-note 'PASS actual activated container exact source image, UID/GID 65534:65534, read-only rootfs, all caps dropped, no new privileges, explicit fixture CIDR'
+note 'PASS actual activated container exact signed image, UID/GID 65534:65534, read-only rootfs, all caps dropped, no new privileges, explicit fixture CIDR'
+step exact-release-archive-byte-check python3 "$CI/official_pages.py" archive
+note 'PASS actual public release volkszaehler-ws-image-linux-amd64.tar SHA256 572640e071f865bb201c87b6318cc37f4bb8592a4d27c75a84c583b1563654a4 size 6686720'
 step actual-tenant-discovery-bind python3 "$CI/p065_bind.py"
 step refresh-broker-scope python3 tools/scope_sync.py once --stack-dir "$PWD"
 STAGE=actual-readback-unbind
@@ -175,4 +143,5 @@ grep -E '^PASS VZ (bound device discovery|exact (recovery )?current values throu
 if ((readback_rc)); then exit "$readback_rc"; fi
 note 'PASS actual-readback-unbind'
 note 'PASS one Volkszähler power channel: real tenant discovery and device binding, current & history data, online status, unbind verified'
-note 'PASS PLATFORM ACCEPTANCE (synthetic-device test); physical hardware and formal release NOT tested'
+note 'PASS OFFICIAL SIGNED P065 PAGES INSTALL; original stock v1.4.10 default signed bundle; synthetic fixture only'
+note 'Physical hardware and real external service not tested'

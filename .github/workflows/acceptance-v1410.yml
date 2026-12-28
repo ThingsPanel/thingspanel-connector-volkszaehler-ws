@@ -1,4 +1,4 @@
-name: P065 isolated ThingsPanel v1.4.10 acceptance
+name: P065 official signed default Pages stock acceptance
 on:
   workflow_dispatch:
 permissions:
@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Actual isolated platform acceptance (no publication)
+      - name: Official signed Pages isolated stock acceptance (no publication)
         run: |
           export TP819_LAB_DIR="$RUNNER_TEMP/$TP819_PROJECT/stack"
           export TP819_EVIDENCE="$RUNNER_TEMP/$TP819_PROJECT/evidence"
